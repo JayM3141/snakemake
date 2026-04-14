@@ -3392,3 +3392,39 @@ def test_github_issue_4039_runtime_no_override():
         cleanup=False,
     )
     shutil.rmtree(tmpdir)
+
+
+@skip_on_windows
+def test_github_issue_4039_disk_cli():
+    """Test that disk_mb values from CLI are correctly interpreted as MB, not bytes.
+    Test for https://github.com/snakemake/snakemake/issues/4039"""
+    tmpdir = run(
+        dpath("test_github_issue_4039_disk_cli"),
+        shellcmd="snakemake -c1 --set-resources 'echo_disk:disk_mb=1024'",
+        cleanup=False,
+    )
+    shutil.rmtree(tmpdir)
+
+
+@skip_on_windows
+def test_github_issue_4039_runtime_human_friendly_cli():
+    """Test that human-friendly runtime strings (e.g. '2h') from CLI are correctly parsed.
+    Test for https://github.com/snakemake/snakemake/issues/4039"""
+    tmpdir = run(
+        dpath("test_github_issue_4039_runtime_human_friendly_cli"),
+        shellcmd="snakemake -c1 --set-resources 'echo_runtime:runtime=2h'",
+        cleanup=False,
+    )
+    shutil.rmtree(tmpdir)
+
+
+@skip_on_windows
+def test_github_issue_4039_mem_profile():
+    """Test that mem_mb values from a profile are correctly interpreted.
+    Test for https://github.com/snakemake/snakemake/issues/4039"""
+    tmpdir = run(
+        dpath("test_github_issue_4039_mem_profile"),
+        shellcmd="snakemake -c1 --profile profile/",
+        cleanup=False,
+    )
+    shutil.rmtree(tmpdir)

@@ -1,0 +1,9 @@
+rule echo_disk:
+    output:
+        "output.txt"
+    resources:
+        disk_mb=512
+    shell:
+        """
+        echo "Disk resource: {resources.disk_mb}" > {output}
+        """
