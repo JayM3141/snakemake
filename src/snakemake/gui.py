@@ -5,16 +5,17 @@ __license__ = "MIT"
 
 import json
 import os
+import secrets
 import threading
+from functools import wraps
 
-from flask import Flask, render_template, request
+from flask import Flask, render_template, request, abort
 
 from snakemake.common import __version__
 
 LOCK = threading.Lock()
 
 app = Flask("snakemake", template_folder=os.path.dirname(__file__))
-# app.debug=True
 app.extensions = {
     "dag": None,
     "run_snakemake": None,
@@ -26,6 +27,52 @@ app.extensions = {
     "rule_info": [],
     "resources": [],
 }
+
+# Generate a unique auth token for this GUI session.
+# This token must be included as an "X-Auth-Token" header or "token" query
+# parameter on every state-mutating request.
+_AUTH_TOKEN = secrets.token_urlsafe(32)
+
+# Known argument keys that /set_args is allowed to modify.
+_ALLOWED_ARG_KEYS = frozenset({
+    "targets",
+    "cluster",
+    "workdir",
+    "touch",
+    "forcetargets",
+    "forceall",
+    "forcerun",
+    "prioritytargets",
+    "stats",
+    "keepgoing",
+    "jobname",
+    "immediate_submit",
+    "ignore_ambiguity",
+    "lock",
+    "force_incomplete",
+    "ignore_incomplete",
+    "jobscript",
+    "notemp",
+    "latency_wait",
+})
+
+
+def _require_auth(f):
+    """Decorator that rejects requests without a valid auth token."""
+
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        token = request.headers.get("X-Auth-Token") or request.args.get("token")
+        if not token or not secrets.compare_digest(token, _AUTH_TOKEN):
+            abort(403)
+        return f(*args, **kwargs)
+
+    return decorated
+
+
+def get_auth_token():
+    """Return the auth token required for state-mutating GUI requests."""
+    return _AUTH_TOKEN
 
 
 def register(run_snakemake, args):
@@ -137,11 +184,13 @@ def _run(dryrun=False, cores=1):
 
 
 @app.route("/run/<int:cores>")
+@_require_auth
 def run(cores):
     return _run(cores=cores)
 
 
 @app.route("/dryrun")
+@_require_auth
 def dryrun():
     return _run(dryrun=True)
 
@@ -163,9 +212,14 @@ def get_args():
 
 
 @app.route("/set_args", methods=["POST"])
+@_require_auth
 def set_args():
     app.extensions["args"].update(
-        {name: value for name, value in request.form.items() if not name.endswith("[]")}
+        {
+            name: value
+            for name, value in request.form.items()
+            if not name.endswith("[]") and name in _ALLOWED_ARG_KEYS
+        }
     )
     targets = request.form.getlist("targets[]")
     if targets != app.extensions["args"]["targets"]:
