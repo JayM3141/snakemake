@@ -85,7 +85,7 @@ class DbPersistence(PersistenceBase):
                 # we may want to try this in the future if we encounter locking issues, but it can cause problems on network filesystems
                 # cursor.execute("PRAGMA journal_mode=WAL")
                 # cursor.execute("PRAGMA synchronous=NORMAL")
-                cursor.execute(f"PRAGMA busy_timeout={busy_timeout}")
+                cursor.execute("PRAGMA busy_timeout=?", (int(busy_timeout),))
                 cursor.close()
 
         SQLModel.metadata.create_all(self.engine)
